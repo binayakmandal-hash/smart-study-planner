@@ -3057,7 +3057,7 @@ def add_availability_slot():
     return redirect(url_for("availability"))
 
 
-@app.route("/availability/delete/<int:slot_id>", methods=["POST", "GET"])
+@app.route("/availability/delete/<int:slot_id>", methods=["POST"])
 def delete_availability_slot(slot_id):
     ensure_database()
     connection = get_database_connection()
@@ -3178,7 +3178,7 @@ def google_calendar_test():
     return "<br>".join(result)
 
 
-@app.route("/google-calendar/add")
+@app.post("/google-calendar/add")
 def google_calendar_add():
     start = datetime.datetime.now() + datetime.timedelta(
         minutes=5

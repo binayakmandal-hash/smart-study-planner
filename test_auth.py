@@ -17,6 +17,7 @@ os.environ["GOOGLE_CLIENT_SECRET"] = "test-secret"
 import datetime
 import sqlite3
 import unittest
+from unittest.mock import Mock
 from urllib.parse import urlparse, parse_qs
 
 import app as flask_module
@@ -149,6 +150,40 @@ class AuthTests(unittest.TestCase):
             self.assertNotIn(b"Alpha private task", page)
         finally:
             flask_module.google_exchange_code = original
+
+    def test_8_availability_delete_requires_post(self):
+        c = self.client()
+        self.signup(c, "Delete Test", "delete-test@example.com")
+        slot = sqlite3.connect(_DB).execute(
+            "SELECT id FROM student_availability WHERE user_id = (SELECT id FROM users WHERE email = ? LIMIT 1) LIMIT 1",
+            ("delete-test@example.com",)
+        ).fetchone()
+        self.assertIsNotNone(slot)
+        slot_id = slot[0]
+        self.assertEqual(c.get(f"/availability/delete/{slot_id}").status_code, 405)
+        conn = sqlite3.connect(_DB)
+        self.assertIsNotNone(conn.execute("SELECT 1 FROM student_availability WHERE id = ?", (slot_id,)).fetchone())
+        conn.close()
+        self.assertEqual(c.post(f"/availability/delete/{slot_id}").status_code, 302)
+        conn = sqlite3.connect(_DB)
+        self.assertIsNone(conn.execute("SELECT 1 FROM student_availability WHERE id = ?", (slot_id,)).fetchone())
+        conn.close()
+    def test_9_google_calendar_test_event_requires_post(self):
+        c = self.client()
+        self.signup(c, "Calendar Test", "calendar-test@example.com")
+        service = Mock()
+        service.events.return_value.insert.return_value.execute.return_value = {"id": "test-event-id"}
+        original = flask_module.get_google_service
+        try:
+            flask_module.get_google_service = lambda: service
+            self.assertEqual(c.get("/google-calendar/add").status_code, 405)
+            service.events.return_value.insert.assert_not_called()
+            response = c.post("/google-calendar/add")
+            self.assertEqual(response.status_code, 200)
+            self.assertIn(b"test-event-id", response.data)
+            service.events.return_value.insert.assert_called_once()
+        finally:
+            flask_module.get_google_service = original
 
     def test_6_calendar_only_for_owner(self):
         b = self.client()
