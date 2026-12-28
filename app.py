@@ -3178,7 +3178,7 @@ def google_calendar_test():
     return "<br>".join(result)
 
 
-@app.route("/google-calendar/add")
+@app.post("/google-calendar/add")
 def google_calendar_add():
     start = datetime.datetime.now() + datetime.timedelta(
         minutes=5
