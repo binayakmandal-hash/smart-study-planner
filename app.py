@@ -3057,7 +3057,7 @@ def add_availability_slot():
     return redirect(url_for("availability"))
 
 
-@app.route("/availability/delete/<int:slot_id>", methods=["POST", "GET"])
+@app.route("/availability/delete/<int:slot_id>", methods=["POST"])
 def delete_availability_slot(slot_id):
     ensure_database()
     connection = get_database_connection()
