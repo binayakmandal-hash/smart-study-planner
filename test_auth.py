@@ -150,6 +150,23 @@ class AuthTests(unittest.TestCase):
         finally:
             flask_module.google_exchange_code = original
 
+    def test_8_availability_delete_requires_post(self):
+        c = self.client()
+        self.signup(c, "Delete Test", "delete-test@example.com")
+        slot = sqlite3.connect(_DB).execute(
+            "SELECT id FROM student_availability WHERE user_id = (SELECT id FROM users WHERE email = ? LIMIT 1) LIMIT 1",
+            ("delete-test@example.com",)
+        ).fetchone()
+        self.assertIsNotNone(slot)
+        slot_id = slot[0]
+        self.assertEqual(c.get(f"/availability/delete/{slot_id}").status_code, 405)
+        conn = sqlite3.connect(_DB)
+        self.assertIsNotNone(conn.execute("SELECT 1 FROM student_availability WHERE id = ?", (slot_id,)).fetchone())
+        conn.close()
+        self.assertEqual(c.post(f"/availability/delete/{slot_id}").status_code, 302)
+        conn = sqlite3.connect(_DB)
+        self.assertIsNone(conn.execute("SELECT 1 FROM student_availability WHERE id = ?", (slot_id,)).fetchone())
+        conn.close()
     def test_6_calendar_only_for_owner(self):
         b = self.client()
         b.post("/login", data={"identifier": "second@example.com", "password": "password123"})
